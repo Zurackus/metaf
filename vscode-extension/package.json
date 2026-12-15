@@ -1,0 +1,80 @@
+{
+  "name": "metaf-language",
+  "displayName": "metaf Language Support",
+  "description": "Syntax highlighting and language intelligence for metaf .af files.",
+  "version": "0.1.0",
+  "publisher": "metaf",
+  "license": "GPL-3.0-only",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Zurackus/metaf.git"
+  },
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Programming Languages",
+    "Linters"
+  ],
+  "activationEvents": [
+    "onLanguage:metaf"
+  ],
+  "main": "./dist/client.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "metaf",
+        "aliases": [
+          "metaf",
+          "Metaf"
+        ],
+        "extensions": [
+          ".af"
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "metaf",
+        "scopeName": "source.metaf",
+        "path": "./syntaxes/metaf.tmLanguage.json"
+      }
+    ],
+    "configuration": {
+      "title": "metaf",
+      "properties": {
+        "metaf.trace.server": {
+          "type": "string",
+          "enum": [
+            "off",
+            "messages",
+            "verbose"
+          ],
+          "default": "off",
+          "description": "Trace communication between VS Code and the metaf language server."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "watch": "tsc -p . --watch",
+    "test": "npm run compile && node --test out/server/*.test.js",
+    "bundle": "esbuild src/client/extension.ts --bundle --platform=node --format=cjs --external:vscode --outfile=dist/client.js --sourcemap && esbuild src/server/server.ts --bundle --platform=node --format=cjs --outfile=dist/server.js --sourcemap",
+    "prepare-package": "node scripts/prepare-package.js",
+    "package": "npm run bundle && npm run prepare-package && vsce package"
+  },
+  "dependencies": {
+    "vscode-languageclient": "^9.0.1",
+    "vscode-languageserver": "^9.0.1",
+    "vscode-languageserver-textdocument": "^1.0.12"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/vscode": "^1.95.0",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^5.7.2"
+  }
+}

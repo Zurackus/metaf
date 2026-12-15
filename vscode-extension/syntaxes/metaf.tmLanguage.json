@@ -1,0 +1,99 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "metaf",
+  "scopeName": "source.metaf",
+  "patterns": [
+    {
+      "include": "#comment"
+    },
+    {
+      "include": "#structure"
+    },
+    {
+      "include": "#string"
+    },
+    {
+      "include": "#condition"
+    },
+    {
+      "include": "#action"
+    },
+    {
+      "include": "#navigation"
+    },
+    {
+      "include": "#expressionFunction"
+    },
+    {
+      "include": "#number"
+    },
+    {
+      "include": "#operator"
+    }
+  ],
+  "repository": {
+    "comment": {
+      "name": "comment.line.double-tilde.metaf",
+      "match": "~~.*$"
+    },
+    "string": {
+      "name": "string.quoted.braces.metaf",
+      "begin": "\\{",
+      "end": "\\}",
+      "patterns": [
+        {
+          "name": "constant.character.escape.metaf",
+          "match": "\\{\\{|\\}\\}"
+        }
+      ]
+    },
+    "structure": {
+      "patterns": [
+        {
+          "name": "keyword.control.structure.metaf",
+          "match": "^(?:\\t*)(?:STATE:|IF:|DO:|NAV:|NAVDATA:)"
+        }
+      ]
+    },
+    "condition": {
+      "name": "keyword.control.condition.metaf",
+      "match": "\\b(?:Never|Always|All|Any|ChatMatch|MainSlotsLE|SecsInStateGE|NavEmpty|Death|VendorOpen|VendorClosed|ItemCountLE|ItemCountGE|MobsInDist_Name|MobsInDist_Priority|NeedToBuff|NoMobsInDist|BlockE|CellE|IntoPortal|ExitPortal|Not|PSecsInStateGE|SecsOnSpellGE|BuPercentGE|DistToRteGE|Expr|ChatCapture)\\b"
+    },
+    "action": {
+      "name": "support.function.action.metaf",
+      "match": "\\b(?:None|SetState|Chat|DoAll|EmbedNav|CallState|Return|DoExpr|ChatExpr|SetWatchdog|ClearWatchdog|GetOpt|SetOpt|CreateView|DestroyView|DestroyAllViews)\\b"
+    },
+    "navigation": {
+      "patterns": [
+        {
+          "name": "constant.language.navigation-type.metaf",
+          "match": "\\b(?:circular|linear|once|follow)\\b"
+        },
+        {
+          "name": "support.type.navigation-node.metaf",
+          "match": "^(?:\\t+)(?:flw|pnt|prt|rcl|pau|cht|vnd|ptl|tlk|chk|jmp)\\b"
+        }
+      ]
+    },
+    "expressionFunction": {
+      "name": "entity.name.function.metaf",
+      "match": "\\b(?:testvar|getvar|setvar|touchvar|clearallvars|clearvar|actiontryequipanywand|actiontrycastbyid|actiontrycastbyidontarget|getvar|getplayercoordinates|coordinategetns|coordinategetwe|coordinategetz|coordinatetostring|coordinateparse|coordinatedistancewithz|coordinatedistanceflat|wobjectfindnearestmonster|wobjectfindnearestdoor|wobjectfindnearestbyobjectclass|wobjectfindininventorybyname|wobjectfindininventorybyname|wobjectfindininventorybynamerx|wobjectgetname|wobjectgetobjectclass|wobjectgetintprop|wobjectgetid|wobjectgethealth|randint|iif|cstr|cstrf|cnumber|floor|ceiling|round|abs|strlen|sqrt|sin|cos|tan|asin|acos|atan|atan2|sinh|cosh|tanh|vtsetmetastate|getregexmatch|echo|chr|ord)\\b(?=\\s*\\[)"
+    },
+    "number": {
+      "patterns": [
+        {
+          "name": "constant.numeric.hex.metaf",
+          "match": "\\b[0-9A-F]{8}\\b"
+        },
+        {
+          "name": "constant.numeric.metaf",
+          "match": "\\b[+\\-]?(?:(?:[0-9]*\\.[0-9]+)|(?:[0-9]+))(?:[eE][+\\-]?[0-9]+)?\\b"
+        }
+      ]
+    },
+    "operator": {
+      "name": "keyword.operator.metaf",
+      "match": "!=|==|>=|<=|&&|\\|\\||[()*/%+\\-#<>^|.$,;\\[\\]]"
+    }
+  }
+}

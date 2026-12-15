@@ -1,0 +1,13 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "type": "npm",
+      "script": "bundle",
+      "path": "vscode-extension",
+      "problemMatcher": "$tsc",
+      "group": "build",
+      "label": "npm: bundle metaf"
+    }
+  ]
+}

@@ -43,3 +43,9 @@ metaf is a powerful meta/nav editor in an alternate format to that used by the V
 * The above drastically help mitigate the lack of instant feedback for invalid inputs
 
 **Read metafREADME.af text file for more. It's inside a zip file in the 'releases' directory.**
+
+### VS Code language support
+
+The repository includes an experimental VS Code language server under [vscode-extension](vscode-extension). It recognizes `.af` files and provides syntax highlighting, live structural diagnostics, operation completion, hover help, and state/nav navigation.
+
+The extension validates metaf structure without converting or writing files. See [vscode-extension/README.md](vscode-extension/README.md) for installation, debugging, and validation instructions.
