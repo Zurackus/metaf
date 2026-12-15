@@ -105,7 +105,7 @@ const actionParameterCounts = new Map<string, number>([
     ['CreateView', 2], ['DestroyView', 1], ['DestroyAllViews', 0]
 ]);
 
-const doublePattern = /^[+\-]?(?:(?:[1-9]\d*|0)?\.(?:\d+)(?:[eE][+\-]?\d+)?|(?:[1-9]\d*|0)(?:[eE][+\-]?\d+)?)$/;
+const doublePattern = /^[+\-]?(?:(?:(?:[1-9]\d*|0)?\.(?:\d+)(?:[eE][+\-]?\d+)?)|(?:[1-9]\d*|0))$/;
 const integerPattern = /^[+\-]?(?:[1-9]\d*|0)$/;
 const hexPattern = /^[A-F0-9]{8}$/;
 const literalPattern = /^[A-Za-z_][A-Za-z0-9_]*$/;
@@ -139,6 +139,20 @@ export const operations: OperationInfo[] = [
 
 export const navigationNodes = ['flw', 'pnt', 'prt', 'rcl', 'pau', 'cht', 'vnd', 'ptl', 'tlk', 'chk', 'jmp'];
 export const navigationTypes = ['circular', 'linear', 'once', 'follow'];
+
+const navigationParameterSchemas = new Map<string, string[]>([
+    ['flw', ['hex', 'string']],
+    ['pnt', ['double', 'double', 'double']],
+    ['prt', ['double', 'double', 'double', 'hex']],
+    ['rcl', ['double', 'double', 'double', 'string']],
+    ['pau', ['double', 'double', 'double', 'double']],
+    ['cht', ['double', 'double', 'double', 'string']],
+    ['vnd', ['double', 'double', 'double', 'hex', 'string']],
+    ['ptl', ['double', 'double', 'double', 'double', 'double', 'double', 'integer', 'string']],
+    ['tlk', ['double', 'double', 'double', 'double', 'double', 'double', 'integer', 'string']],
+    ['chk', ['double', 'double', 'double']],
+    ['jmp', ['double', 'double', 'double', 'double', 'string', 'double']]
+]);
 
 function range(line: number, start: number, end: number): Range {
     return { start: Position.create(line, start), end: Position.create(line, end) };
@@ -249,6 +263,17 @@ function operationSignature(operation: OperationInfo): string {
     return `${operation.name}${parameters}`;
 }
 
+function validParameter(token: string, expectedType: string): boolean {
+    const isString = /^\{(?:\{\{|\}\}|[^{}])*\}$/.test(token);
+    return (
+        (expectedType === 'string' && isString) ||
+        (expectedType === 'integer' && integerPattern.test(token)) ||
+        (expectedType === 'double' && doublePattern.test(token)) ||
+        (expectedType === 'hex' && hexPattern.test(token)) ||
+        (expectedType === 'literal' && literalPattern.test(token))
+    );
+}
+
 function validateOperation(
     line: number,
     rawLine: string,
@@ -310,14 +335,7 @@ function validateOperation(
         }
         const expectedType = parameterSchemas.get(operation.name)?.[tokenIndex];
         if (token && expectedType) {
-            const isString = /^\{(?:\{\{|\}\}|[^{}])*\}$/.test(token);
-            const valid =
-                (expectedType === 'string' && isString) ||
-                (expectedType === 'integer' && integerPattern.test(token)) ||
-                (expectedType === 'double' && doublePattern.test(token)) ||
-                (expectedType === 'hex' && hexPattern.test(token)) ||
-                (expectedType === 'literal' && literalPattern.test(token));
-            if (!valid) {
+            if (!validParameter(token, expectedType)) {
                 diagnostics.push(diagnostic(
                     line,
                     Math.max(tokenStart, operationStart),
@@ -326,6 +344,21 @@ function validateOperation(
                     'parameter-type'
                 ));
             }
+        }
+    }
+
+    if (operation.name === 'EmbedNav' && tokens.length === 3) {
+        const transform = stringValues(tokens[2])[0];
+        const transformStart = rawLine.indexOf(tokens[2], operationStart + name.length);
+        const components = transform?.trim().split(/\s+/).filter(Boolean) ?? [];
+        if (components.length !== 7 || components.some(component => !doublePattern.test(component))) {
+            diagnostics.push(diagnostic(
+                line,
+                Math.max(transformStart, operationStart),
+                Math.max(transformStart, operationStart) + tokens[2].length,
+                '`EmbedNav` transform must contain exactly seven space-separated doubles.',
+                'nav-transform'
+            ));
         }
     }
 
@@ -358,6 +391,51 @@ function validateOperation(
     return { name, nextTabsExpected: operation.container ? undefined : 0 };
 }
 
+function validateNavigationNode(
+    line: number,
+    rawLine: string,
+    body: string,
+    tabs: number,
+    diagnostics: MetafDiagnostic[]
+): { name?: string } {
+    if (tabs !== 1) {
+        diagnostics.push(diagnostic(line, 0, Math.max(tabs, 1), 'Navigation nodes must be indented with exactly one tab.', 'nav-node-indent'));
+        return {};
+    }
+    const nodeMatch = /^(\w+)/.exec(body);
+    if (!nodeMatch || !navigationNodes.includes(nodeMatch[1])) {
+        diagnostics.push(diagnostic(line, tabs, rawLine.trimEnd().length, 'Expected a recognized navigation node.', 'nav-node'));
+        return {};
+    }
+    const name = nodeMatch[1];
+    const argumentStart = name.length;
+    const tokens = parameterTokens(body.slice(argumentStart));
+    const schema = navigationParameterSchemas.get(name) ?? [];
+    if (tokens.length !== schema.length) {
+        diagnostics.push(diagnostic(
+            line,
+            tabs,
+            rawLine.trimEnd().length,
+            `${name} expects ${schema.length} parameter${schema.length === 1 ? '' : 's'}; found ${tokens.length}.`,
+            'nav-node-parameters'
+        ));
+    }
+    tokens.forEach((token, index) => {
+        const expectedType = schema[index];
+        if (expectedType && !validParameter(token, expectedType)) {
+            const start = rawLine.indexOf(token, tabs + name.length);
+            diagnostics.push(diagnostic(
+                line,
+                Math.max(start, tabs + name.length),
+                Math.max(start, tabs + name.length) + token.length,
+                `'${token}' is not a valid ${expectedType} parameter for '${name}'.`,
+                'nav-node-type'
+            ));
+        }
+    });
+    return { name };
+}
+
 export function analyzeMetaf(text: string): AnalysisResult {
     const lines = text.replace(/\r\n/g, '\n').split('\n');
     const diagnostics: MetafDiagnostic[] = [];
@@ -375,6 +453,24 @@ export function analyzeMetaf(text: string): AnalysisResult {
     let navSeen = false;
     const conditionContainers: number[] = [];
     const actionContainers: number[] = [];
+    let currentNav: { type?: string; tag?: string; line: number; nodeCount: number; flwCount: number; legacy: boolean } | undefined;
+
+    const finalizeNav = (): void => {
+        if (!currentNav || currentNav.legacy || !currentNav.type) {
+            currentNav = undefined;
+            return;
+        }
+        if (currentNav.type === 'follow' && currentNav.flwCount !== 1) {
+            diagnostics.push(diagnostic(
+                currentNav.line,
+                0,
+                lines[currentNav.line]?.length ?? 0,
+                `Follow navigation '${currentNav.tag ?? ''}' requires exactly one 'flw' node; found ${currentNav.flwCount}.`,
+                'nav-follow-count'
+            ));
+        }
+        currentNav = undefined;
+    };
 
     lines.forEach((rawLine, line) => {
         const split = splitCodeAndComment(rawLine);
@@ -393,6 +489,10 @@ export function analyzeMetaf(text: string): AnalysisResult {
         const tabs = leadingTabs(code);
         const body = code.slice(tabs).replace(/^ +/, '');
         if (body.startsWith('STATE:')) {
+            finalizeNav();
+            if (navSeen) {
+                diagnostics.push(diagnostic(line, 0, code.trimEnd().length, 'States and rules must appear before all navigation definitions.', 'nav-order'));
+            }
             conditionContainers.length = 0;
             actionContainers.length = 0;
             if (awaitingAction) {
@@ -428,6 +528,7 @@ export function analyzeMetaf(text: string): AnalysisResult {
         }
 
         if (body.startsWith('NAVDATA:')) {
+            finalizeNav();
             if (awaitingAction) {
                 diagnostics.push(diagnostic(actionForLine, 0, lines[actionForLine]?.length ?? 0, 'Condition must be followed by a `DO:` action.', 'missing-action'));
                 awaitingAction = false;
@@ -435,6 +536,7 @@ export function analyzeMetaf(text: string): AnalysisResult {
             navSeen = true;
             inNav = true;
             inLegacyNavData = true;
+            currentNav = { line, nodeCount: 0, flwCount: 0, legacy: true };
             diagnostics.push(diagnostic(
                 line,
                 tabs,
@@ -455,6 +557,7 @@ export function analyzeMetaf(text: string): AnalysisResult {
         }
 
         if (body.startsWith('NAV:')) {
+            finalizeNav();
             if (awaitingAction) {
                 diagnostics.push(diagnostic(actionForLine, 0, lines[actionForLine]?.length ?? 0, 'Condition must be followed by a `DO:` action.', 'missing-action'));
                 awaitingAction = false;
@@ -471,6 +574,7 @@ export function analyzeMetaf(text: string): AnalysisResult {
                 return;
             }
             const name = match[1];
+            currentNav = { type: match[2], tag: name, line, nodeCount: 0, flwCount: 0, legacy: false };
             const start = rawLine.indexOf(name, tabs + 4);
             definitions.push({ kind: 'nav', name, range: range(line, start, start + name.length) });
             if (navs.has(name)) {
@@ -485,13 +589,20 @@ export function analyzeMetaf(text: string): AnalysisResult {
             if (inLegacyNavData) {
                 return;
             }
-            if (tabs !== 1 || !navigationNodes.some(node => body.startsWith(`${node} `))) {
-                if (body.startsWith('IF:') || body.startsWith('DO:') || body.startsWith('STATE:')) {
-                    diagnostics.push(diagnostic(line, 0, code.trimEnd().length, 'States and rules must appear before all navigation definitions.', 'nav-order'));
-                } else if (/^uTank2 NAV|^[-+\d]/.test(body)) {
-                    return;
-                } else {
-                    diagnostics.push(diagnostic(line, 0, code.trimEnd().length, 'Expected a navigation node indented with one tab.', 'nav-node'));
+            if (body.startsWith('IF:') || body.startsWith('DO:') || body.startsWith('STATE:')) {
+                diagnostics.push(diagnostic(line, 0, code.trimEnd().length, 'States and rules must appear before all navigation definitions.', 'nav-order'));
+                return;
+            }
+            const node = validateNavigationNode(line, rawLine, body, tabs, diagnostics).name;
+            if (node && currentNav) {
+                currentNav.nodeCount++;
+                if (node === 'flw') {
+                    currentNav.flwCount++;
+                    if (currentNav.type !== 'follow') {
+                        diagnostics.push(diagnostic(line, tabs, tabs + node.length, `Only 'follow' navigation can contain an 'flw' node.`, 'nav-flw-type'));
+                    }
+                } else if (currentNav.type === 'follow') {
+                    diagnostics.push(diagnostic(line, tabs, tabs + node.length, `Follow navigation can only contain an 'flw' node.`, 'nav-follow-node'));
                 }
             }
             return;
@@ -584,6 +695,7 @@ export function analyzeMetaf(text: string): AnalysisResult {
         diagnostics.push(diagnostic(line, tabs, code.trimEnd().length, 'Unrecognized metaf syntax.', 'syntax'));
     });
 
+    finalizeNav();
     if (awaitingAction) {
         const last = lines[actionForLine] ?? '';
         diagnostics.push(diagnostic(actionForLine, 0, last.length, 'Condition must be followed by a `DO:` action.', 'missing-action'));

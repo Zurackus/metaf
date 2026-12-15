@@ -44,6 +44,15 @@
         {
           "name": "constant.character.escape.metaf",
           "match": "\\{\\{|\\}\\}"
+        },
+        {
+          "include": "#expressionFunction"
+        },
+        {
+          "include": "#number"
+        },
+        {
+          "include": "#operator"
         }
       ]
     },

@@ -104,6 +104,47 @@ Deliver a VS Code extension with a language server for `.af` files. Reuse the me
     * Requirements: Run the TypeScript build and parser tests, record output, and report expected diagnostics for `Razeth.af`.
     * Dependencies: `P01-T02`, `P03-T02`
 
+<!-- rpi:phase id=P04 -->
+## Phase 4: Accepted review remediation
+
+- [x] `P04` Complete accepted review remediation
+
+  <!-- rpi:task id=P04-T01 -->
+  - [x] `P04-T01` Complete navigation grammar validation
+    * Goals: Resolve `RV-001`.
+    * Requirements: Validate each nav-node argument signature, nav-type/node compatibility, `follow` cardinality, and the seven-double `EmbedNav` transform.
+    * Details: Match the C# contracts in `RegexPlus`, `Nav`, and `AEmbedNav`; add focused analyzer tests for valid and invalid cases.
+    * References: `.copilot-tracking/reviews/logs/2026-12-15/metaf-vscode-language-server-review.md`, `project/Core/RegexPlus.cs`, `project/Navigation/Nav.cs`, `project/Operations/Actions/AEmbedNav.cs`
+    * Dependencies: `P01-T01`, `P01-T02`
+    * Guidance: Navigation node schemas and transform validation are centralized in `vscode-extension/src/server/analyzer.ts`.
+
+  <!-- rpi:task id=P04-T02 -->
+  - [x] `P04-T02` Restore symbol navigation for full string names
+    * Goals: Resolve `RV-002`.
+    * Requirements: Definition and reference requests work when a state or nav name contains characters not accepted by `wordAt`, including spaces.
+    * Details: Use analyzer range containment for symbol lookup and add protocol-level tests.
+    * References: `.copilot-tracking/reviews/logs/2026-12-15/metaf-vscode-language-server-review.md`
+    * Dependencies: `P02-T01`
+    * Guidance: LSP symbol lookup uses `symbolAtPosition` in `vscode-extension/src/server/server.ts`.
+
+  <!-- rpi:task id=P04-T03 -->
+  - [x] `P04-T03` Make nested completion contextual
+    * Goals: Resolve `RV-003`.
+    * Requirements: Condition containers offer only condition operations and action containers offer only action operations.
+    * Details: Derive completion context from the active enclosing container and add LSP tests for both operation families.
+    * References: `.copilot-tracking/reviews/logs/2026-12-15/metaf-vscode-language-server-review.md`
+    * Dependencies: `P02-T02`
+    * Guidance: `nestedCompletionKind` in `vscode-extension/src/server/server.ts` derives the operation family from the nearest valid `All`, `Any`, or `DoAll` container.
+
+  <!-- rpi:task id=P04-T04 -->
+  - [x] `P04-T04` Highlight expression functions inside strings
+    * Goals: Resolve `RV-004`.
+    * Requirements: Known expression functions and related expression tokens receive nested highlighting inside brace-delimited strings.
+    * Details: Extend the TextMate string scope and add a structural grammar fixture.
+    * References: `.copilot-tracking/reviews/logs/2026-12-15/metaf-vscode-language-server-review.md`
+    * Dependencies: `P03-T01`
+    * Guidance: `vscode-extension/syntaxes/metaf.tmLanguage.json` nests function, number, and operator scopes inside the metaf string rule.
+
 ## Risks
 
 | Risk | Affected tasks | Mitigation |
@@ -111,6 +152,7 @@ Deliver a VS Code extension with a language server for `.af` files. Reuse the me
 | Existing parser is conversion-oriented and stops at the first error | `P01-T01`, `P02-T01` | Keep the initial analyzer independent and error-tolerant; later replace internals with a reusable C# parser if desired. |
 | `Razeth.af` predates current grammar | `P01-T02`, `P03-T03` | Treat the sample as a fixture for clear compatibility diagnostics, not as invalid UI behavior. |
 | Expression strings are opaque in current metaf | `P02-T02` | Limit semantic diagnostics to functions and delimiters; track full expression parsing as follow-up. |
+| Remediation must preserve legacy-sample behavior | `P04-T01` | Keep `NAVDATA:` explicit migration handling separate from current `NAV:` node validation. |
 
 ## Follow-Up Items
 

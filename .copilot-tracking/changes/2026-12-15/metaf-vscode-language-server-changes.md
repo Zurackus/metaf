@@ -9,14 +9,14 @@
 ## Execution Status
 
 * Status: Complete
-* Declared invocation scope: Full plan
-* Completed scope markers: `P01`, `P01-T01`, `P01-T02`, `P02`, `P02-T01`, `P02-T02`, `P03`, `P03-T01`, `P03-T02`, `P03-T03`
-* All remaining active-plan markers: None
-* Status basis: The extension compiles, protocol tests pass, the VSIX packages successfully, and `Razeth.af` is validated as a legacy/current-syntax compatibility fixture.
+* Declared invocation scope: `P04` review remediation
+* Completed scope markers: `P04`, `P04-T01`, `P04-T02`, `P04-T03`, `P04-T04`; prior full-plan markers remain complete
+* All remaining active-plan markers: None in `P04`
+* Status basis: All accepted review findings are implemented and covered by passing analyzer, LSP, grammar, sample, and packaging checks.
 
 ## Execution Summary
 
-Implemented an error-tolerant VS Code language server for current `.af` syntax, using the supplied `Razeth.af` as the compatibility fixture and producing an installable VSIX.
+The initial extension is implemented and packaged. Current work addresses four accepted review findings covering navigation validation, spaced-name navigation, nested completion, and expression highlighting.
 
 ## Completed Work
 
@@ -74,6 +74,42 @@ Implemented an error-tolerant VS Code language server for current `.af` syntax, 
 * Behavior or functionality changed: The extension now has reproducible build, test, bundle, and packaging commands. The resulting VSIX contains only bundled client/server runtime code, grammar/configuration assets, documentation, and license data.
 * Validation: Passed TypeScript compilation, 5 tests, LSP protocol diagnostics/hover smoke test, bundled VSIX packaging, and sample analysis.
 
+### Complete navigation grammar validation
+
+* Related phase or task: `P04-T01`, `RV-001`
+* Files:
+  * [vscode-extension/src/server/analyzer.ts](../../../vscode-extension/src/server/analyzer.ts)
+  * [vscode-extension/src/server/analyzer.test.ts](../../../vscode-extension/src/server/analyzer.test.ts)
+* Behavior or functionality changed: Current `NAV:` routes now validate exact node argument shapes, tab indentation, `flw` compatibility, `follow` cardinality, and seven-double `EmbedNav` transforms before conversion. Legacy `NAVDATA:` blocks retain their explicit migration diagnostic path.
+* Validation: Passed 8 analyzer/LSP tests, including focused valid and invalid nav grammar cases.
+
+### Full-range symbol navigation
+
+* Related phase or task: `P04-T02`, `RV-002`
+* Files:
+  * [vscode-extension/src/server/server.ts](../../../vscode-extension/src/server/server.ts)
+  * [vscode-extension/src/server/server.test.ts](../../../vscode-extension/src/server/server.test.ts)
+* Behavior or functionality changed: Definition and reference requests now resolve the analyzer's full state/nav symbol range at the cursor instead of tokenizing a single word, so legal names containing spaces navigate correctly.
+* Validation: Passed protocol-level definition and reference requests for `{Hunting Town}`.
+
+### Contextual nested completion
+
+* Related phase or task: `P04-T03`, `RV-003`
+* Files:
+  * [vscode-extension/src/server/server.ts](../../../vscode-extension/src/server/server.ts)
+  * [vscode-extension/src/server/server.test.ts](../../../vscode-extension/src/server/server.test.ts)
+* Behavior or functionality changed: Nested completion now filters by the nearest enclosing `All`/`Any` condition container or `DoAll` action container.
+* Validation: Passed protocol assertions that condition contexts exclude actions and action contexts exclude conditions.
+
+### Expression highlighting inside metaf strings
+
+* Related phase or task: `P04-T04`, `RV-004`
+* Files:
+  * [vscode-extension/syntaxes/metaf.tmLanguage.json](../../../vscode-extension/syntaxes/metaf.tmLanguage.json)
+  * [vscode-extension/src/server/analyzer.test.ts](../../../vscode-extension/src/server/analyzer.test.ts)
+* Behavior or functionality changed: Brace-delimited strings now include expression function, number, and operator scopes, restoring the advertised visual highlighting inside expression content.
+* Validation: Passed the full 10-test suite, including a structural TextMate grammar assertion.
+
 ## Implementation-Time Plan Updates
 
 ### Establishing the implementation plan
@@ -85,6 +121,16 @@ Implemented an error-tolerant VS Code language server for current `.af` syntax, 
 * User answer or decision: Approved long-term architecture.
 * Reconciliation performed: Scope, risks, validation, and compatibility expectations were made explicit.
 * Planning and critique state: Ready; no critique requested.
+
+### Adding accepted review remediation
+
+* Affected plan area or markers: `P04`, `P04-T01` through `P04-T04`
+* What changed: Added one dependency-ordered phase mapping directly to accepted findings `RV-001` through `RV-004`.
+* Why: The user explicitly requested implementation of the accepted review findings.
+* Triggering evidence: [.copilot-tracking/reviews/logs/2026-12-15/metaf-vscode-language-server-review.md](../../../.copilot-tracking/reviews/logs/2026-12-15/metaf-vscode-language-server-review.md)
+* User answer or decision: Accepted each proposed `/rpi-implement` route.
+* Reconciliation performed: Prior completed phases remain complete; new remediation tasks, dependencies, risks, validation expectations, and completion state were added without changing the product direction.
+* Planning and critique state: Ready; no new critique required for implementation of accepted findings.
 
 ## Business Alignment
 
@@ -98,17 +144,20 @@ Implemented an error-tolerant VS Code language server for current `.af` syntax, 
 | TypeScript build and tests | `P03-T03` | Passed | `npm.cmd test` completed with 5 of 5 tests passing, including an LSP process smoke test. |
 | VSIX packaging | `P03-T03` | Passed | `npm.cmd run package` produced a 10-file VSIX of about 192 KB. |
 | `Razeth.af` diagnostics | `P03-T03` | Passed | Analyzer produced 81 actionable diagnostics: 43 nesting, 16 parameter-count, 19 parameter-type, 1 nav-literal, and 2 legacy-nav diagnostics. |
+| `P04` regression tests | `P04` | Passed | `npm.cmd test` completed with 10 of 10 tests passing, including nav grammar, spaced-name navigation, nested completion, expression highlighting, and LSP smoke coverage. |
+| Refreshed VSIX packaging | `P04` | Passed | `npm.cmd run package` produced a 10-file VSIX of about 193 KB. |
+| Remediation sample analysis | `P04` | Passed | `Razeth.af` retained 81 expected migration/current-syntax diagnostics with no new nav-node false positives. |
 
 ## Pre-Review Reconciliation
 
-* Plan markers and task-local context: Current through `P03-T03`; full plan is checked complete.
-* Completed-work entries and handoff prose: Current through `P03-T03`.
+* Plan markers and task-local context: Current through completed `P04`.
+* Completed-work entries and handoff prose: Current through `P04-T04`.
 * Validation, blockers, remaining work, and follow-up items: Current.
-* Review readiness: Ready for optional `/rpi-review`; no pending blockers or decisions.
+* Review readiness: Ready for optional review of the remediation; no pending blockers or decisions.
 
 ## Blockers
 
-* None.
+* None in the declared `P04` scope.
 
 ## Remaining Work
 
@@ -122,12 +171,12 @@ Implemented an error-tolerant VS Code language server for current `.af` syntax, 
 ## Return-to-Caller State
 
 * Implementation execution status: Complete
-* Declared scope and markers: Full plan; all `P01` through `P03-T03` markers completed.
-* Validation coverage: TypeScript compilation, 5 tests, LSP smoke test, VSIX packaging, and `Razeth.af` diagnostics passed.
+* Declared scope and markers: `P04` remediation; all four accepted findings and the phase are complete.
+* Validation coverage: 10 tests, LSP symbol/completion/diagnostics smoke coverage, grammar assertion, `Razeth.af` analysis, and VSIX packaging passed.
 * Blockers: None.
-* Current plan updates: Initial approved plan established.
+* Current plan updates: Added and completed `P04` for accepted review findings `RV-001` through `RV-004`.
 * Business alignment entries: None.
 * Planning and critique state: Ready; no critique requested.
 * Follow-up items: Shared grammar generation, expression semantics, and distribution.
-* Review readiness or no-handoff reason: Ready for optional `/rpi-review`.
+* Review readiness or no-handoff reason: Ready for an optional new `/rpi-review` if the user wants the remediation assessed.
 * Continuation owner: Current implementation.

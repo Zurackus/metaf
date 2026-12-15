@@ -20,6 +20,7 @@ import {
 import { TextDocument } from 'vscode-languageserver-textdocument';
 import {
     analyzeMetaf,
+    AnalysisResult,
     MetafDiagnostic,
     navigationTypes,
     operations,
@@ -85,6 +86,46 @@ function completionItems(kind: OperationKind | undefined, replaceStart?: number)
     }));
 }
 
+function nestedCompletionKind(text: string, position: TextDocumentPositionParams['position']): OperationKind | undefined {
+    const lines = text.split(/\r?\n/);
+    const currentLine = lines[position.line] ?? '';
+    const currentTabs = currentLine.match(/^\t*/)?.[0].length ?? 0;
+    if (currentTabs < 3) {
+        return undefined;
+    }
+    for (let line = position.line - 1; line >= 0; line--) {
+        const candidate = lines[line];
+        const body = candidate.trimStart();
+        if (!body) {
+            continue;
+        }
+        const tabs = candidate.match(/^\t*/)?.[0].length ?? 0;
+        if (tabs === 1 && currentTabs === 3) {
+            if (/^IF:\s+(?:All|Any)\b/.test(body)) {
+                return 'condition';
+            }
+        }
+        if (tabs === 2 && currentTabs === 4) {
+            if (/^DO:\s+DoAll\b/.test(body)) {
+                return 'action';
+            }
+        }
+        if (tabs === currentTabs - 1) {
+            if (/^(?:All|Any)\b/.test(body)) {
+                return 'condition';
+            }
+            if (/^DoAll\b/.test(body)) {
+                return 'action';
+            }
+            return undefined;
+        }
+        if (tabs < currentTabs - 1) {
+            return undefined;
+        }
+    }
+    return undefined;
+}
+
 connection.onInitialize((params: InitializeParams): InitializeResult => {
     hasConfigurationCapability = Boolean(params.capabilities.workspace?.configuration);
     return {
@@ -144,7 +185,7 @@ connection.onCompletion((params: TextDocumentPositionParams): CompletionItem[] =
         }];
     }
     if (/^\t{2,}[A-Za-z_]*$/.test(beforeCursor)) {
-        return completionItems(undefined);
+        return completionItems(nestedCompletionKind(document.getText(), params.position));
     }
     return [];
 });
@@ -193,24 +234,23 @@ function containsPosition(target: { start: { line: number; character: number }; 
             (position.line === target.end.line && position.character <= target.end.character));
 }
 
+function symbolAtPosition(analysis: AnalysisResult, position: { line: number; character: number }): AnalysisResult['definitions'][number] | AnalysisResult['references'][number] | undefined {
+    return [...analysis.definitions, ...analysis.references]
+        .find(item => containsPosition(item.range, position));
+}
+
 connection.onDefinition((params: TextDocumentPositionParams): Location[] => {
     const document = documents.get(params.textDocument.uri);
     if (!document) {
         return [];
     }
-    const target = wordAt(document.getText(), params.position);
-    if (!target) {
-        return [];
-    }
     const analysis = analyzeMetaf(document.getText());
-    const definitionKind = analysis.definitions.find(item => item.name === target.word && containsPosition(item.range, params.position))?.kind;
-    const referenceKind = analysis.references.find(item => item.name === target.word && containsPosition(item.range, params.position))?.kind;
-    const kind = definitionKind ?? referenceKind;
-    if (!kind) {
+    const occurrence = symbolAtPosition(analysis, params.position);
+    if (!occurrence) {
         return [];
     }
     return analysis.definitions
-        .filter(item => item.kind === kind && item.name === target.word)
+        .filter(item => item.kind === occurrence.kind && item.name === occurrence.name)
         .map(item => ({ uri: document.uri, range: item.range }));
 });
 
@@ -219,22 +259,17 @@ connection.onReferences((params: ReferenceParams): Location[] => {
     if (!document) {
         return [];
     }
-    const target = wordAt(document.getText(), params.position);
-    if (!target) {
-        return [];
-    }
     const analysis = analyzeMetaf(document.getText());
-    const occurrence = [...analysis.definitions, ...analysis.references]
-        .find(item => item.name === target.word && containsPosition(item.range, params.position));
+    const occurrence = symbolAtPosition(analysis, params.position);
     if (!occurrence) {
         return [];
     }
     const locations = analysis.references
-        .filter(item => item.kind === occurrence.kind && item.name === target.word)
+        .filter(item => item.kind === occurrence.kind && item.name === occurrence.name)
         .map(item => ({ uri: document.uri, range: item.range }));
     if (params.context.includeDeclaration) {
         locations.push(...analysis.definitions
-            .filter(item => item.kind === occurrence.kind && item.name === target.word)
+            .filter(item => item.kind === occurrence.kind && item.name === occurrence.name)
             .map(item => ({ uri: document.uri, range: item.range })));
     }
     return locations;

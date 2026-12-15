@@ -146,6 +146,74 @@ test('language server publishes diagnostics for the supplied sample', async () =
             }
         });
 
+        test('supports ranged symbols and contextual nested completion', async () => {
+            const client = new LspClient();
+            try {
+                await client.request('initialize', {
+                    processId: null,
+                    rootUri: null,
+                    capabilities: {}
+                });
+                client.notify('initialized', {});
+
+                const uri = 'file:///symbols.af';
+                const source = [
+                    'STATE: {Hunting Town}',
+                    '\tIF: Always',
+                    '\t\tDO: None',
+                    'STATE: {Start}',
+                    '\tIF: Any',
+                    '\t\t\tAl',
+                    '\t\tDO: DoAll',
+                    '\t\t\t\tSetState {Hunting Town}',
+                    '\t\t\t\tSe'
+                ].join('\n');
+                client.notify('textDocument/didOpen', {
+                    textDocument: {
+                        uri,
+                        languageId: 'metaf',
+                        version: 1,
+                        text: source
+                    }
+                });
+                await client.waitForNotification('textDocument/publishDiagnostics');
+
+                const definition = await client.request('textDocument/definition', {
+                    textDocument: { uri },
+                    position: { line: 7, character: 18 }
+                });
+                const locations = definition.result as Array<{ range: { start: { line: number } } }>;
+                assert.equal(locations.length, 1);
+                assert.equal(locations[0].range.start.line, 0);
+
+                const references = await client.request('textDocument/references', {
+                    textDocument: { uri },
+                    position: { line: 0, character: 12 },
+                    context: { includeDeclaration: true }
+                });
+                const referenceLocations = references.result as unknown[];
+                assert.equal(referenceLocations.length, 2);
+
+                const conditionCompletion = await client.request('textDocument/completion', {
+                    textDocument: { uri },
+                    position: { line: 5, character: 5 }
+                });
+                const conditionItems = conditionCompletion.result as Array<{ label: string }>;
+                assert.ok(conditionItems.some(item => item.label === 'Always'));
+                assert.ok(!conditionItems.some(item => item.label === 'Chat'));
+
+                const actionCompletion = await client.request('textDocument/completion', {
+                    textDocument: { uri },
+                    position: { line: 8, character: 6 }
+                });
+                const actionItems = actionCompletion.result as Array<{ label: string }>;
+                assert.ok(actionItems.some(item => item.label === 'Chat'));
+                assert.ok(!actionItems.some(item => item.label === 'Always'));
+            } finally {
+                await client.stop();
+            }
+        });
+
         const published = await client.waitForNotification('textDocument/publishDiagnostics');
         assert.equal(published.params?.uri, uri);
         assert.ok((published.params?.diagnostics?.length ?? 0) > 0);
